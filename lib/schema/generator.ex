@@ -144,8 +144,8 @@ defmodule Schema.Generator do
 
     case type[:name] do
       "fingerprint" -> fingerprint(type)
-      "location" -> location()
-      "attack" -> attack()
+      "location" -> location(type)
+      "attack" -> attack(type)
       "file" -> generate_sample(type) |> update_file_path()
       _type -> generate_sample(type)
     end
@@ -178,38 +178,41 @@ defmodule Schema.Generator do
   end
 
   defp generate_sample(type) do
+    fields = sample_fields(type)
+
     attributes =
-      Enum.reduce(type[:attributes], Map.new(), fn {name, field} = attribute, map ->
-        if field[:is_array] == true do
-          generate_array(field[:requirement], name, attribute, map)
-        else
-          case field[:type] do
-            "object_t" ->
-              generate_object(field[:requirement], name, attribute, map)
-
-            nil ->
-              Logger.warning("Invalid type name: #{name}")
-              map
-
-            _other ->
-              generate(attribute, map)
-          end
-        end
+      Enum.reduce(fields, Map.new(), fn {_name, field} = attribute, map ->
+        generate_attribute(attribute, field[:requirement], map)
       end)
 
     constraints = Map.get(type, :constraints)
 
     if constraints do
-      apply_constraints(attributes, constraints, type)
+      apply_constraints(attributes, constraints, fields)
     else
       attributes
     end
   end
 
-  defp apply_constraints(attributes, constraints, type) do
+  defp sample_fields(type) do
+    fields = type[:attributes]
+
+    for {name, field} <- fields, not Map.has_key?(field, :"@deprecated"), into: %{} do
+      # An enum can generate its sibling even if the sibling itself is skipped.
+      sibling = field[:sibling]
+
+      if sibling && get_in(fields, [String.to_atom(sibling), :"@deprecated"]) do
+        {name, Map.delete(field, :sibling)}
+      else
+        {name, field}
+      end
+    end
+  end
+
+  defp apply_constraints(attributes, constraints, fields) do
     attributes
     |> apply_just_one(constraints[:just_one])
-    |> apply_at_least_one(constraints[:at_least_one], type)
+    |> apply_at_least_one(constraints[:at_least_one], fields)
   end
 
   defp apply_just_one(attributes, nil), do: attributes
@@ -228,37 +231,41 @@ defmodule Schema.Generator do
     end
   end
 
-  defp apply_at_least_one(attributes, nil, _type), do: attributes
-  defp apply_at_least_one(attributes, [], _type), do: attributes
+  defp apply_at_least_one(attributes, nil, _fields), do: attributes
+  defp apply_at_least_one(attributes, [], _fields), do: attributes
 
-  defp apply_at_least_one(attributes, at_least_one_list, type) do
-    is_satisfied =
-      Enum.any?(at_least_one_list, fn key ->
-        Map.has_key?(attributes, String.to_atom(key))
-      end)
+  defp apply_at_least_one(attributes, at_least_one_list, fields) do
+    keys = Enum.map(at_least_one_list, &String.to_atom/1)
 
-    if is_satisfied do
+    if Enum.any?(keys, &Map.has_key?(attributes, &1)) do
       attributes
     else
-      key_to_add_string = Enum.random(at_least_one_list)
-      key_to_add_atom = String.to_atom(key_to_add_string)
+      case fields |> Map.take(keys) |> Enum.take_random(1) do
+        [attribute] ->
+          generate_attribute(attribute, "required", attributes)
 
-      case Enum.find(type[:attributes], fn {name, _field} -> name == key_to_add_atom end) do
-        nil ->
-          Logger.warning(
-            "Could not find attribute '#{key_to_add_string}' to satisfy at_least_one constraint."
-          )
-
+        [] ->
+          Logger.warning("No available attribute to satisfy at_least_one: #{inspect(keys)}")
           attributes
-
-        {name, field} ->
-          generate_field(name, field, attributes)
       end
     end
   end
 
-  defp generate({name, field}, map) do
-    generate_field(field[:requirement], name, field, map)
+  defp generate_attribute({name, field} = attribute, requirement, map) do
+    cond do
+      field[:is_array] == true ->
+        generate_array(requirement, name, attribute, map)
+
+      field[:type] == "object_t" ->
+        generate_object(requirement, name, attribute, map)
+
+      field[:type] != nil ->
+        generate_field(requirement, name, field, map)
+
+      true ->
+        Logger.warning("Invalid type name: #{name}")
+        map
+    end
   end
 
   #  Generate all required fields
@@ -445,10 +452,6 @@ defmodule Schema.Generator do
         |> Map.put(:path, pathname)
         |> Map.put(:parent_folder, path)
     end
-  end
-
-  defp generate_objects(n, {:attacks, _field}) do
-    Enum.map(1..n, fn _ -> attack() end)
   end
 
   defp generate_objects(n, {_name, field}) do
@@ -696,23 +699,31 @@ defmodule Schema.Generator do
     end)
   end
 
-  def attack() do
-    Map.new()
-    |> Map.put(:tactics, tactics())
-    |> Map.put(:technique, technique())
-    |> Map.put(:version, "12.1")
+  def attack(), do: attack(Schema.object(:attack))
+
+  defp attack(type) do
+    tactics = tactics()
+
+    %{tactic: hd(tactics), tactics: tactics, technique: technique(), version: "12.1"}
+    |> Map.take(Map.keys(sample_fields(type)))
   end
 
-  def location() do
+  def location(), do: location(Schema.object(:location))
+
+  defp location(type) do
     country = country()
+    [long, lat] = coordinates()
 
     %{
-      coordinates: coordinates(),
+      coordinates: [long, lat],
+      long: long,
+      lat: lat,
       continent: country.continent_name,
       country: country.two_letter_country_code,
       city: sentence(2) |> String.capitalize(),
       desc: country.country_name
     }
+    |> Map.take(Map.keys(sample_fields(type)))
   end
 
   def coordinates() do
