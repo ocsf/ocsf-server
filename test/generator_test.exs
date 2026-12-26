@@ -4,7 +4,8 @@ defmodule Schema.GeneratorTest do
   alias Schema.Generator
 
   @integer %{type: "integer_t", requirement: "required"}
-  @deprecated_field Map.put(@integer, :"@deprecated", %{since: "1.7.0"})
+  @optional %{@integer | requirement: "optional"}
+  @deprecated_field Map.put(@optional, :"@deprecated", %{since: "1.7.0"})
 
   test "sample events omit deprecated attributes, including an enum's sibling" do
     class = %{
@@ -19,10 +20,31 @@ defmodule Schema.GeneratorTest do
     assert Generator.generate_sample_event(class, nil) == %{status_id: 1}
   end
 
+  test "legacy email events retain required deprecated fields and omit optional ones" do
+    email_uid = %{@deprecated_field | type: "string_t", requirement: "required"}
+
+    class = %{
+      name: "email_file_activity",
+      attributes: %{email_uid: email_uid, legacy: @deprecated_field}
+    }
+
+    assert %{email_uid: uid} = sample = Generator.generate_sample_event(class, nil)
+    assert is_binary(uid) and byte_size(uid) > 0
+    refute Map.has_key?(sample, :legacy)
+  end
+
+  test "an enum still populates its required deprecated sibling" do
+    status = %{@deprecated_field | type: "string_t", requirement: "required"}
+    status_id = Map.merge(@integer, %{enum: %{"1": %{caption: "Ready"}}, sibling: "status"})
+    class = %{name: "example", attributes: %{status: status, status_id: status_id}}
+
+    assert Generator.generate_sample_event(class, nil) == %{status_id: 1, status: "Ready"}
+  end
+
   test "an at_least_one constraint cannot restore a deprecated field" do
     object = %{
       name: "example",
-      attributes: %{legacy: @deprecated_field, current: %{@integer | requirement: "optional"}},
+      attributes: %{legacy: @deprecated_field, current: @optional},
       constraints: %{at_least_one: ["legacy", "current"]}
     }
 
