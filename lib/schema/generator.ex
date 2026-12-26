@@ -197,17 +197,20 @@ defmodule Schema.Generator do
   defp sample_fields(type) do
     fields = type[:attributes]
 
-    for {name, field} <- fields, not Map.has_key?(field, :"@deprecated"), into: %{} do
+    for {name, field} <- fields, not skip_deprecated?(field), into: %{} do
       # An enum can generate its sibling even if the sibling itself is skipped.
       sibling = field[:sibling]
 
-      if sibling && get_in(fields, [String.to_atom(sibling), :"@deprecated"]) do
+      if sibling && skip_deprecated?(fields[String.to_atom(sibling)]) do
         {name, Map.delete(field, :sibling)}
       else
         {name, field}
       end
     end
   end
+
+  defp skip_deprecated?(%{:"@deprecated" => _} = field), do: field[:requirement] != "required"
+  defp skip_deprecated?(_field), do: false
 
   defp apply_constraints(attributes, constraints, fields) do
     attributes
