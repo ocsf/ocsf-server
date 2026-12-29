@@ -1,0 +1,122 @@
+{
+  "version": "1.0.0-test",
+  "compile_version": 1,
+  "browser_mode?": true,
+  "extensions": {},
+  "categories": {
+    "caption": "Categories",
+    "attributes": {
+      "iam": {"uid": 3, "caption": "Identity & Access Management"}
+    }
+  },
+  "dictionary": {
+    "attributes": {},
+    "types": {"attributes": {}}
+  },
+  "profiles": {
+    "cloud": {
+      "name": "cloud",
+      "caption": "Cloud",
+      "attributes": {
+        "api": {"requirement": "optional"},
+        "cloud": {"requirement": "required"}
+      }
+    },
+    "osint": {
+      "name": "osint",
+      "caption": "OSINT",
+      "attributes": {"osint": {"requirement": "required"}}
+    }
+  },
+  "classes": {
+    "authentication": {
+      "name": "authentication",
+      "caption": "Authentication",
+      "uid": 3002,
+      "category": "iam",
+      "category_uid": 3,
+      "category_name": "Identity & Access Management",
+      "profiles": ["cloud", "osint"],
+      "attributes": {
+        "user": {
+          "caption": "User",
+          "type": "object_t",
+          "object_type": "user",
+          "object_name": "User",
+          "group": "primary",
+          "requirement": "required",
+          "_source": "authentication"
+        },
+        "message": {
+          "caption": "Message",
+          "type": "string_t",
+          "type_name": "String",
+          "group": "primary",
+          "requirement": "recommended",
+          "_source": "authentication"
+        },
+        "api": {
+          "caption": "API Details",
+          "type": "object_t",
+          "object_type": "api",
+          "object_name": "API",
+          "group": "context",
+          "requirement": "optional",
+          "profiles": ["cloud"],
+          "_source": "authentication"
+        },
+        "cloud": {
+          "caption": "Cloud",
+          "type": "object_t",
+          "object_type": "cloud",
+          "object_name": "Cloud",
+          "group": "primary",
+          "requirement": "required",
+          "profiles": ["cloud"],
+          "_source": "authentication"
+        },
+        "osint": {
+          "caption": "OSINT",
+          "type": "object_t",
+          "object_type": "osint",
+          "object_name": "OSINT",
+          "is_array": true,
+          "group": "primary",
+          "requirement": "required",
+          "profiles": ["osint"],
+          "_source": "authentication"
+        }
+      }
+    }
+  },
+  "objects": {
+    "user": {
+      "name": "user",
+      "caption": "User",
+      "_links": [
+        {"group": "class", "type": "authentication", "caption": "Authentication", "attribute_keys": ["user"]}
+      ],
+      "attributes": {
+        "name": {
+          "caption": "Name",
+          "type": "string_t",
+          "type_name": "String",
+          "requirement": "recommended",
+          "_source": "user"
+        }
+      }
+    },
+    "api": {"name": "api", "caption": "API", "attributes": {}, "_links": []},
+    "cloud": {"name": "cloud", "caption": "Cloud", "attributes": {}, "_links": []},
+    "osint": {"name": "osint", "caption": "OSINT", "attributes": {}, "_links": []}
+  },
+  "all_classes": {
+    "authentication": {"caption": "Authentication"}
+  },
+  "all_objects": {
+    "user": {"caption": "User"},
+    "api": {"caption": "API"},
+    "cloud": {"caption": "Cloud"},
+    "osint": {"caption": "OSINT"}
+  }
+}

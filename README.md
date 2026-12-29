@@ -190,6 +190,16 @@ mix deps.get
 mix compile
 ```
 
+### Running tests
+
+```shell
+mix test --warnings-as-errors
+```
+
+Tests use a small browser-mode schema in [test/fixtures/browser.json](test/fixtures/browser.json).
+The test configuration ignores `SCHEMA_FILE` and `SCHEMAS_HOME`, so you can run the suite
+without compiling a schema or changing your local server settings.
+
 ### Running the schema server
 You can use the Elixir's interactive shell, [IEx](https://hexdocs.pm/iex/IEx.html). The server will look for the compiled schema with the `SCHEMA_FILE` environment variable.
 
