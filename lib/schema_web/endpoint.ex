@@ -35,8 +35,15 @@ defmodule SchemaWeb.Endpoint do
   plug Plug.RequestId
   plug Plug.Logger
 
+  # Accept JSON bodies up to 8MB, so large event bundles can be validated. Plug's
+  # default is 1MB. :max_parse_heap_size (in words, 128MB here) caps the memory
+  # used to decode one body; its default rejects many bundles well under 8MB.
   plug Plug.Parsers,
-    parsers: [:urlencoded, :multipart, :json],
+    parsers: [
+      :urlencoded,
+      :multipart,
+      {:json, length: 8_000_000, max_parse_heap_size: 16_000_000}
+    ],
     pass: ["*/*"],
     json_decoder: Phoenix.json_library(),
     nest_all_json: true
